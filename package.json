@@ -1,0 +1,25 @@
+{
+  "name": "liquidador-sueldos",
+  "version": "0.1.0",
+  "description": "Sistema de liquidación de sueldos — Tabacalera Espert SA",
+  "private": true,
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "lint": "turbo run lint",
+    "db:generate": "pnpm --filter @espert/sueldos-api run db:generate",
+    "db:migrate": "pnpm --filter @espert/sueldos-api run db:migrate",
+    "db:studio": "pnpm --filter @espert/sueldos-api run db:studio",
+    "db:seed": "pnpm --filter @espert/sueldos-api run db:seed"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.0",
+    "prettier": "^3.4.2"
+  },
+  "engines": {
+    "node": ">=20",
+    "pnpm": ">=9"
+  },
+  "packageManager": "pnpm@9.15.0"
+}

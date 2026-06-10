@@ -1,0 +1,206 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Auth ────────────────────────────────────────────────────────────────────
+
+model Usuario {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  nombre       String
+  passwordHash String
+  rol          RolUsuario @default(CONSULTA)
+  activo       Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@map("usuarios")
+}
+
+enum RolUsuario {
+  ADMIN
+  RRHH
+  CONSULTA
+}
+
+// ─── Datos maestros ──────────────────────────────────────────────────────────
+
+model Categoria {
+  id          String  @id @default(cuid())
+  codigo      String  @unique
+  nombre      String
+  descripcion String?
+  activa      Boolean @default(true)
+
+  empleados Empleado[]
+  escalas   EscalaSalarial[]
+
+  @@map("categorias")
+}
+
+model EscalaSalarial {
+  id            String    @id @default(cuid())
+  categoriaId   String
+  categoria     Categoria @relation(fields: [categoriaId], references: [id])
+  vigenciaDesde DateTime
+  vigenciaHasta DateTime?
+  salarioBasico Decimal   @db.Decimal(12, 2)
+
+  @@index([categoriaId, vigenciaDesde])
+  @@map("escalas_salariales")
+}
+
+model Feriado {
+  id     String      @id @default(cuid())
+  fecha  DateTime    @db.Date
+  nombre String
+  tipo   TipoFeriado @default(NACIONAL)
+
+  @@unique([fecha])
+  @@map("feriados")
+}
+
+enum TipoFeriado {
+  NACIONAL
+  PROVINCIAL
+  NO_LABORABLE
+}
+
+model ConfigLiquidacion {
+  id    String @id @default(cuid())
+  clave String @unique
+  valor String
+
+  @@map("config_liquidacion")
+}
+
+// ─── Empleados ───────────────────────────────────────────────────────────────
+
+model Empleado {
+  id           String    @id @default(cuid())
+  legajo       String    @unique
+  nombre       String
+  apellido     String
+  dni          String    @unique
+  cuil         String?   @unique
+  email        String?
+  fechaIngreso DateTime  @db.Date
+  fechaEgreso  DateTime? @db.Date
+  activo       Boolean   @default(true)
+
+  categoriaId String?
+  categoria   Categoria? @relation(fields: [categoriaId], references: [id])
+  sector      String?
+  cargo       String?
+  turno       String?
+
+  obraSocial  String?
+  nroAfiliado String?
+
+  // Humand sync
+  humandId       String?  @unique
+  humandSyncedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  liquidaciones Liquidacion[]
+
+  @@map("empleados")
+}
+
+// ─── Liquidaciones ───────────────────────────────────────────────────────────
+
+model PeriodoLiquidacion {
+  id          String        @id @default(cuid())
+  anio        Int
+  mes         Int
+  fechaDesde  DateTime      @db.Date
+  fechaHasta  DateTime      @db.Date
+  estado      EstadoPeriodo @default(BORRADOR)
+  cerradoEn   DateTime?
+  cerradoPorId String?
+
+  liquidaciones Liquidacion[]
+
+  @@unique([anio, mes])
+  @@map("periodos_liquidacion")
+}
+
+enum EstadoPeriodo {
+  BORRADOR
+  EN_PROCESO
+  CERRADO
+  EXPORTADO
+}
+
+model Liquidacion {
+  id        String             @id @default(cuid())
+  periodoId String
+  periodo   PeriodoLiquidacion @relation(fields: [periodoId], references: [id])
+  empleadoId String
+  empleado  Empleado           @relation(fields: [empleadoId], references: [id])
+  estado    EstadoLiquidacion  @default(BORRADOR)
+
+  totalHaberes     Decimal @db.Decimal(12, 2) @default(0)
+  totalDeducciones Decimal @db.Decimal(12, 2) @default(0)
+  neto             Decimal @db.Decimal(12, 2) @default(0)
+
+  calculadoEn DateTime?
+  cerradoEn   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items  LiquidacionItem[]
+  recibo Recibo?
+
+  @@unique([periodoId, empleadoId])
+  @@map("liquidaciones")
+}
+
+enum EstadoLiquidacion {
+  BORRADOR
+  CALCULADO
+  CERRADO
+}
+
+model LiquidacionItem {
+  id            String       @id @default(cuid())
+  liquidacionId String
+  liquidacion   Liquidacion  @relation(fields: [liquidacionId], references: [id], onDelete: Cascade)
+
+  codigo        String
+  descripcion   String
+  tipo          TipoConcepto
+  cantidad      Decimal?     @db.Decimal(10, 4)
+  valorUnitario Decimal?     @db.Decimal(12, 4)
+  importe       Decimal      @db.Decimal(12, 2)
+  orden         Int          @default(0)
+
+  @@map("liquidacion_items")
+}
+
+enum TipoConcepto {
+  HABER
+  DEDUCCION
+  INFORMATIVO
+}
+
+model Recibo {
+  id            String      @id @default(cuid())
+  liquidacionId String      @unique
+  liquidacion   Liquidacion @relation(fields: [liquidacionId], references: [id])
+
+  pdfUrl       String?
+  humandDocId  String?
+
+  generadoEn DateTime @default(now())
+
+  @@map("recibos")
+}

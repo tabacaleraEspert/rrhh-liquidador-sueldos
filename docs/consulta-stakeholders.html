@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Liquidador de Sueldos — Consulta a Stakeholders</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      font-size: 11pt;
+      color: #1a1a2e;
+      background: #fff;
+      line-height: 1.6;
+    }
+
+    .page {
+      max-width: 210mm;
+      margin: 0 auto;
+      padding: 18mm 20mm;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      border-bottom: 3px solid #2d3a8c;
+      padding-bottom: 14px;
+      margin-bottom: 24px;
+    }
+    .header-left h1 {
+      font-size: 20pt;
+      font-weight: 700;
+      color: #2d3a8c;
+      line-height: 1.2;
+    }
+    .header-left h2 {
+      font-size: 12pt;
+      font-weight: 400;
+      color: #555;
+      margin-top: 4px;
+    }
+    .header-right {
+      text-align: right;
+      font-size: 9pt;
+      color: #888;
+      line-height: 1.8;
+    }
+    .badge {
+      display: inline-block;
+      background: #2d3a8c;
+      color: #fff;
+      font-size: 8pt;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 20px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    /* Intro */
+    .intro {
+      background: #f0f3ff;
+      border-left: 4px solid #2d3a8c;
+      padding: 12px 16px;
+      border-radius: 0 6px 6px 0;
+      margin-bottom: 28px;
+      font-size: 10.5pt;
+      color: #333;
+    }
+    .intro strong { color: #2d3a8c; }
+
+    /* Section */
+    .section {
+      margin-bottom: 28px;
+    }
+    .section-title {
+      font-size: 13pt;
+      font-weight: 700;
+      color: #2d3a8c;
+      border-bottom: 1.5px solid #dce3ff;
+      padding-bottom: 6px;
+      margin-bottom: 14px;
+    }
+    .section-subtitle {
+      font-size: 10pt;
+      font-weight: 600;
+      color: #555;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+
+    /* Scope cards */
+    .scope-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .scope-card {
+      border: 1px solid #dce3ff;
+      border-radius: 8px;
+      padding: 10px 14px;
+      background: #fafbff;
+    }
+    .scope-card .card-title {
+      font-weight: 700;
+      font-size: 10pt;
+      color: #2d3a8c;
+      margin-bottom: 4px;
+    }
+    .scope-card ul {
+      padding-left: 14px;
+      font-size: 9.5pt;
+      color: #444;
+    }
+    .scope-card ul li { margin-bottom: 2px; }
+
+    /* Flow */
+    .flow {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #f8f9ff;
+      border: 1px solid #dce3ff;
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .flow-step {
+      background: #2d3a8c;
+      color: #fff;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 9pt;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .flow-step.light {
+      background: #eef0ff;
+      color: #2d3a8c;
+    }
+    .flow-arrow {
+      color: #2d3a8c;
+      font-size: 14pt;
+      font-weight: 700;
+    }
+
+    /* Questions table */
+    .questions-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10pt;
+    }
+    .questions-table thead tr {
+      background: #2d3a8c;
+      color: #fff;
+    }
+    .questions-table thead th {
+      padding: 8px 12px;
+      text-align: left;
+      font-weight: 600;
+      font-size: 9.5pt;
+    }
+    .questions-table tbody tr:nth-child(even) { background: #f4f6ff; }
+    .questions-table tbody tr:hover { background: #e8ecff; }
+    .questions-table td {
+      padding: 9px 12px;
+      border-bottom: 1px solid #e2e6f0;
+      vertical-align: top;
+    }
+    .questions-table td:first-child {
+      font-weight: 700;
+      color: #2d3a8c;
+      width: 24px;
+      text-align: center;
+    }
+    .questions-table td.question {
+      font-weight: 500;
+    }
+    .questions-table td.para {
+      color: #555;
+      font-size: 9.5pt;
+      white-space: nowrap;
+    }
+    .questions-table td.answer {
+      min-width: 120px;
+    }
+    .answer-line {
+      border-bottom: 1px solid #999;
+      height: 20px;
+      margin-top: 4px;
+    }
+
+    /* Tag */
+    .tag {
+      display: inline-block;
+      font-size: 8pt;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .tag-rrhh { background: #dcfce7; color: #166534; }
+    .tag-cont { background: #fef9c3; color: #854d0e; }
+    .tag-admin { background: #fee2e2; color: #991b1b; }
+    .tag-it { background: #dbeafe; color: #1e40af; }
+
+    /* Phases */
+    .phases {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .phase {
+      flex: 1;
+      min-width: 80px;
+      border: 1px solid #dce3ff;
+      border-radius: 8px;
+      padding: 10px 10px 8px;
+      background: #fafbff;
+      text-align: center;
+    }
+    .phase .phase-num {
+      font-size: 8pt;
+      font-weight: 700;
+      color: #2d3a8c;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .phase .phase-name {
+      font-size: 9pt;
+      font-weight: 600;
+      color: #1a1a2e;
+      margin: 4px 0 2px;
+    }
+    .phase .phase-desc {
+      font-size: 8.5pt;
+      color: #666;
+      line-height: 1.4;
+    }
+    .phase.done { border-color: #86efac; background: #f0fdf4; }
+    .phase.done .phase-num { color: #15803d; }
+
+    /* Footer */
+    .footer {
+      margin-top: 32px;
+      padding-top: 12px;
+      border-top: 1px solid #dce3ff;
+      font-size: 8.5pt;
+      color: #999;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    @media print {
+      body { font-size: 10pt; }
+      .page { padding: 12mm 15mm; }
+      .header { margin-bottom: 18px; }
+      a { text-decoration: none; color: inherit; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-left">
+      <h1>Sistema de Liquidación de Sueldos</h1>
+      <h2>Tabacalera Espert S.A. &nbsp;·&nbsp; Relevamiento de requerimientos</h2>
+    </div>
+    <div class="header-right">
+      <span class="badge">Confidencial</span><br/>
+      Junio 2026<br/>
+      IT4W — Desarrollo propio
+    </div>
+  </div>
+
+  <!-- INTRO -->
+  <div class="intro">
+    Este documento resume el alcance del nuevo sistema de liquidación de sueldos que reemplazará
+    completamente a Bejerman. Para poder avanzar con el desarrollo necesitamos respuesta a las
+    preguntas al final de este documento. <strong>Por favor completar y devolver a IT.</strong>
+  </div>
+
+  <!-- QUÉ HACE EL SISTEMA -->
+  <div class="section">
+    <div class="section-title">¿Qué hará este sistema?</div>
+    <p style="margin-bottom:12px; font-size:10.5pt; color:#333;">
+      El sistema cubrirá el <strong>100% del proceso de liquidación</strong>, desde la obtención de
+      novedades hasta el pago bancario y el cumplimiento ante AFIP. Reemplaza completamente a Bejerman.
+    </p>
+    <div class="scope-grid">
+      <div class="scope-card">
+        <div class="card-title">🧮 Cálculo de haberes</div>
+        <ul>
+          <li>Sueldo básico por categoría</li>
+          <li>Antigüedad (tramos CCT)</li>
+          <li>Presentismo</li>
+          <li>Horas extras 50% y 100%</li>
+          <li>Adicionales de turno</li>
+          <li>SAC (aguinaldo)</li>
+          <li>Vacaciones</li>
+        </ul>
+      </div>
+      <div class="scope-card">
+        <div class="card-title">📉 Deducciones del empleado</div>
+        <ul>
+          <li>Jubilación (11%)</li>
+          <li>Obra social empleado (3%)</li>
+          <li>INSSJP / PAMI (3%)</li>
+          <li>Sindicato SUETRA (CCT 410/05)</li>
+          <li>Retención Ganancias 4ta</li>
+          <li>Adelantos y embargos</li>
+        </ul>
+      </div>
+      <div class="scope-card">
+        <div class="card-title">🏢 Aportes patronales</div>
+        <ul>
+          <li>Jubilación patronal (16%)</li>
+          <li>Asignaciones familiares (4.44%)</li>
+          <li>Fondo Nacional Empleo (0.89%)</li>
+          <li>INSSJP patronal (1.5%)</li>
+          <li>Obra social empleador (6%)</li>
+          <li>ART (alícuota contratada)</li>
+        </ul>
+      </div>
+      <div class="scope-card">
+        <div class="card-title">🏛️ Cumplimiento AFIP</div>
+        <ul>
+          <li>F.931 — DDJJ mensual (SiAp)</li>
+          <li>Libro de Sueldos Digital (LSD)</li>
+          <li>Retención Ganancias 4ta (F.649)</li>
+          <li>Certificados Art. 80 LCT</li>
+          <li>PS.6.2 ANSES (al egreso)</li>
+        </ul>
+      </div>
+      <div class="scope-card">
+        <div class="card-title">📄 Recibos digitales</div>
+        <ul>
+          <li>PDF con formato legal (LCT Art. 140)</li>
+          <li>Publicación en Humand</li>
+          <li>Firma digital del empleado</li>
+          <li>Archivo histórico</li>
+        </ul>
+      </div>
+      <div class="scope-card">
+        <div class="card-title">🏦 Pago bancario</div>
+        <ul>
+          <li>Archivo de acreditación de haberes</li>
+          <li>Formato específico del banco</li>
+          <li>CBU + CUIL + importe neto</li>
+          <li>Subida al homebanking empresarial</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLUJO -->
+  <div class="section">
+    <div class="section-title">Flujo del proceso mensual</div>
+    <div class="flow">
+      <div class="flow-step light">Humand<br/><small>Novedades</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">Motor de<br/>cálculo</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">Vista previa<br/>RRHH</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">Cierre del<br/>período</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step light">Recibos PDF<br/>→ Humand</div>
+      <div class="flow-arrow">+</div>
+      <div class="flow-step light">Archivo<br/>bancario</div>
+      <div class="flow-arrow">+</div>
+      <div class="flow-step light">F.931<br/>LSD → AFIP</div>
+    </div>
+  </div>
+
+  <!-- FASES -->
+  <div class="section">
+    <div class="section-title">Fases de desarrollo</div>
+    <div class="phases">
+      <div class="phase done">
+        <div class="phase-num">✓ Fase 0</div>
+        <div class="phase-name">Infraestructura</div>
+        <div class="phase-desc">Monorepo, DB, empleados, UI base</div>
+      </div>
+      <div class="phase">
+        <div class="phase-num">Fase 1</div>
+        <div class="phase-name">Datos maestros</div>
+        <div class="phase-desc">Categorías, escalas, CCT, feriados</div>
+      </div>
+      <div class="phase">
+        <div class="phase-num">Fase 2</div>
+        <div class="phase-name">Novedades + Cálculo</div>
+        <div class="phase-desc">Motor haberes, deducciones, recibos</div>
+      </div>
+      <div class="phase">
+        <div class="phase-num">Fase 3</div>
+        <div class="phase-name">AFIP + Banco</div>
+        <div class="phase-desc">F.931, LSD, archivo bancario</div>
+      </div>
+      <div class="phase">
+        <div class="phase-num">Fase 4</div>
+        <div class="phase-name">Ganancias</div>
+        <div class="phase-desc">4ta categoría completa</div>
+      </div>
+      <div class="phase">
+        <div class="phase-num">Fase 5</div>
+        <div class="phase-name">TADEVA</div>
+        <div class="phase-desc">Segunda empresa, régimen día/hora</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PREGUNTAS -->
+  <div class="section">
+    <div class="section-title">Preguntas que necesitamos responder</div>
+    <p style="margin-bottom: 12px; font-size: 10pt; color: #555;">
+      Por favor completar la columna <strong>"Respuesta"</strong> y devolver a IT.
+      Sin esta información no podemos avanzar con las fases de cálculo y cumplimiento AFIP.
+    </p>
+    <table class="questions-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Pregunta</th>
+          <th>Para</th>
+          <th>Respuesta</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td class="question">
+            ¿Cuál es el porcentaje de cuota sindical SUETRA vigente?<br/>
+            <small style="color:#888">¿Hay cuota solidaridad además? ¿Cuánto?</small>
+          </td>
+          <td class="para"><span class="tag tag-rrhh">RRHH</span></td>
+          <td class="answer"><div class="answer-line"></div><div class="answer-line" style="margin-top:8px"></div></td>
+        </tr>
+        <tr>
+          <td>2</td>
+          <td class="question">
+            ¿Cuál es la tabla de antigüedad del CCT 410/05?<br/>
+            <small style="color:#888">Porcentaje por tramo de años (1 año, 3 años, 5 años...)</small>
+          </td>
+          <td class="para"><span class="tag tag-rrhh">RRHH</span></td>
+          <td class="answer"><div class="answer-line"></div><div class="answer-line" style="margin-top:8px"></div></td>
+        </tr>
+        <tr>
+          <td>3</td>
+          <td class="question">
+            ¿Hay adicionales propios de Espert que no estén en el CCT base?<br/>
+            <small style="color:#888">Ej: adicional por zona, premio producción, viáticos fijos, etc.</small>
+          </td>
+          <td class="para"><span class="tag tag-rrhh">RRHH</span></td>
+          <td class="answer"><div class="answer-line"></div><div class="answer-line" style="margin-top:8px"></div></td>
+        </tr>
+        <tr>
+          <td>4</td>
+          <td class="question">
+            ¿Cuáles son las reglas exactas de presentismo en Espert?<br/>
+            <small style="color:#888">¿Cuántas faltas hacen perder el presentismo? ¿Hay gradualidad?</small>
+          </td>
+          <td class="para"><span class="tag tag-rrhh">RRHH</span></td>
+          <td class="answer"><div class="answer-line"></div><div class="answer-line" style="margin-top:8px"></div></td>
+        </tr>
+        <tr>
+          <td>5</td>
+          <td class="question">
+            ¿En qué banco acreditan los sueldos?<br/>
+            <small style="color:#888">Nombre del banco y si todos los empleados cobran en el mismo</small>
+          </td>
+          <td class="para"><span class="tag tag-admin">ADMIN</span></td>
+          <td class="answer"><div class="answer-line"></div><div class="answer-line" style="margin-top:8px"></div></td>
+        </tr>
+        <tr>
+          <td>6</td>
+          <td class="question">
+            ¿Los CBU de los empleados están cargados en Bejerman?<br/>
+            <small style="color:#888">¿Se pueden exportar? ¿O hay que cargarlos manualmente?</small>
+          </td>
+          <td class="para"><span class="tag tag-it">IT / Fernando</span></td>
+          <td class="answer"><div class="answer-line"></div><div class="answer-line" style="margin-top:8px"></div></td>
+        </tr>
+        <tr>
+          <td>7</td>
+          <td class="question">
+            ¿Hay empleados alcanzados por Ganancias 4ta categoría actualmente?<br/>
+            <small style="color:#888">Cantidad aproximada y si el estudio lo calcula o lo hace internamente</small>
+          </td>
+          <td class="para"><span class="tag tag-cont">CONTADURÍA</span></td>
+          <td class="answer"><div class="answer-line"></div><div class="answer-line" style="margin-top:8px"></div></td>
+        </tr>
+        <tr>
+          <td>8</td>
+          <td class="question">
+            ¿Quién genera hoy el F.931 en Bejerman y quién lo sube a AFIP?<br/>
+            <small style="color:#888">¿Lo hace personal interno o el estudio contable externo?</small>
+          </td>
+          <td class="para"><span class="tag tag-cont">CONTADURÍA</span></td>
+          <td class="answer"><div class="answer-line"></div><div class="answer-line" style="margin-top:8px"></div></td>
+        </tr>
+        <tr>
+          <td>9</td>
+          <td class="question">
+            ¿El Libro de Sueldos Digital (LSD) en AFIP lo gestiona Espert o el estudio?<br/>
+            <small style="color:#888">¿Tienen acceso a la clave fiscal AFIP para subirlo?</small>
+          </td>
+          <td class="para"><span class="tag tag-cont">CONTADURÍA</span></td>
+          <td class="answer"><div class="answer-line"></div><div class="answer-line" style="margin-top:8px"></div></td>
+        </tr>
+        <tr>
+          <td>10</td>
+          <td class="question">
+            ¿Cuál es la ART contratada y la alícuota?<br/>
+            <small style="color:#888">Aseguradora de Riesgos de Trabajo</small>
+          </td>
+          <td class="para"><span class="tag tag-admin">ADMIN</span></td>
+          <td class="answer"><div class="answer-line"></div></td>
+        </tr>
+        <tr>
+          <td>11</td>
+          <td class="question">
+            ¿TADEVA tiene el mismo CCT 410/05 o un convenio diferente?<br/>
+            <small style="color:#888">¿El régimen es mensual también o jornal/hora?</small>
+          </td>
+          <td class="para"><span class="tag tag-rrhh">RRHH</span></td>
+          <td class="answer"><div class="answer-line"></div><div class="answer-line" style="margin-top:8px"></div></td>
+        </tr>
+        <tr>
+          <td>12</td>
+          <td class="question">
+            ¿Tienen las escalas salariales actuales del CCT en algún documento?<br/>
+            <small style="color:#888">Excel, PDF o papel — necesitamos los valores por categoría vigentes</small>
+          </td>
+          <td class="para"><span class="tag tag-rrhh">RRHH</span></td>
+          <td class="answer"><div class="answer-line"></div><div class="answer-line" style="margin-top:8px"></div></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <span>Liquidador de Sueldos — Tabacalera Espert S.A.</span>
+    <span>IT4W &nbsp;·&nbsp; Junio 2026 &nbsp;·&nbsp; Documento de relevamiento</span>
+  </div>
+
+</div>
+</body>
+</html>

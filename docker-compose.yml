@@ -1,0 +1,64 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: espert_sueldos_postgres
+    environment:
+      POSTGRES_USER: espert
+      POSTGRES_PASSWORD: espert
+      POSTGRES_DB: espert_sueldos
+    ports:
+      - '5433:5432'
+    volumes:
+      - postgres_sueldos_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U espert']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: espert_sueldos_redis
+    ports:
+      - '6380:6379'
+    volumes:
+      - redis_sueldos_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    container_name: espert_sueldos_api
+    env_file:
+      - apps/api/.env
+    environment:
+      DATABASE_URL: postgresql://espert:espert@postgres:5432/espert_sueldos
+      REDIS_URL: redis://redis:6379
+    ports:
+      - '3001:3001'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    container_name: espert_sueldos_web
+    ports:
+      - '5174:5174'
+    depends_on:
+      - api
+
+volumes:
+  postgres_sueldos_data:
+  redis_sueldos_data:

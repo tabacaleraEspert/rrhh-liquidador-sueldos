@@ -1,0 +1,41 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geist";
+@plugin "daisyui";
+
+/* Tema custom "espert" — dark azul corporativo */
+[data-theme="espert"] {
+  color-scheme: dark;
+
+  --color-base-100: oklch(14% 0.02 264);
+  --color-base-200: oklch(19% 0.02 264);
+  --color-base-300: oklch(27% 0.02 264);
+  --color-base-content: oklch(87% 0.015 264);
+
+  --color-primary: oklch(57% 0.19 264);
+  --color-primary-content: oklch(98% 0 0);
+
+  --color-secondary: oklch(56% 0.22 290);
+  --color-secondary-content: oklch(98% 0 0);
+
+  --color-accent: oklch(60% 0.16 162);
+  --color-accent-content: oklch(98% 0 0);
+
+  --color-neutral: oklch(24% 0.02 264);
+  --color-neutral-content: oklch(75% 0.015 264);
+
+  --color-info: oklch(60% 0.16 220);
+  --color-info-content: oklch(98% 0 0);
+
+  --color-success: oklch(63% 0.16 142);
+  --color-success-content: oklch(98% 0 0);
+
+  --color-warning: oklch(70% 0.17 60);
+  --color-warning-content: oklch(15% 0 0);
+
+  --color-error: oklch(60% 0.22 20);
+  --color-error-content: oklch(98% 0 0);
+}
+
+* {
+  font-family: "Geist Variable", sans-serif;
+}
