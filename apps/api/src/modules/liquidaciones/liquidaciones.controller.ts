@@ -13,6 +13,8 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger'
 import type { Response } from 'express'
 import { AuthGuard } from '../auth/auth.guard.js'
+import { RolesGuard } from '../auth/roles.guard.js'
+import { Roles } from '../auth/roles.decorator.js'
 import { LiquidacionesService } from './liquidaciones.service.js'
 import { NovedadesService } from './novedades.service.js'
 import { RecibosService } from './recibos.service.js'
@@ -23,7 +25,7 @@ import { CreateNovedadDto, UpdateNovedadDto } from './dto/create-novedad.dto.js'
 
 @ApiTags('liquidaciones')
 @ApiBearerAuth()
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, RolesGuard)
 @Controller('periodos')
 export class LiquidacionesController {
   constructor(
@@ -43,6 +45,7 @@ export class LiquidacionesController {
   }
 
   @Post()
+  @Roles('ADMIN', 'RRHH')
   @ApiOperation({ summary: 'Crear un nuevo período de liquidación' })
   createPeriodo(@Body() dto: CreatePeriodoDto) {
     return this.liquidaciones.createPeriodo(dto)
@@ -55,18 +58,21 @@ export class LiquidacionesController {
   }
 
   @Post(':id/calcular')
+  @Roles('ADMIN', 'RRHH')
   @ApiOperation({ summary: 'Calcular todas las liquidaciones del período' })
   calcularPeriodo(@Param('id') id: string) {
     return this.liquidaciones.calcularPeriodo(id)
   }
 
   @Post(':id/calcular/:empleadoId')
+  @Roles('ADMIN', 'RRHH')
   @ApiOperation({ summary: 'Recalcular liquidación de un empleado' })
   recalcularEmpleado(@Param('id') id: string, @Param('empleadoId') empleadoId: string) {
     return this.liquidaciones.recalcularEmpleado(id, empleadoId)
   }
 
   @Post(':id/cerrar')
+  @Roles('ADMIN')
   @ApiOperation({ summary: 'Cerrar el período (inmutable)' })
   cerrarPeriodo(@Param('id') id: string) {
     return this.liquidaciones.cerrarPeriodo(id)
@@ -81,12 +87,14 @@ export class LiquidacionesController {
   }
 
   @Post(':id/novedades')
+  @Roles('ADMIN', 'RRHH')
   @ApiOperation({ summary: 'Agregar novedad manual al período' })
   createNovedad(@Param('id') id: string, @Body() dto: CreateNovedadDto) {
     return this.novedades.create(id, dto)
   }
 
   @Patch(':id/novedades/:novedadId')
+  @Roles('ADMIN', 'RRHH')
   @ApiOperation({ summary: 'Editar novedad' })
   updateNovedad(
     @Param('id') id: string,
@@ -97,12 +105,14 @@ export class LiquidacionesController {
   }
 
   @Delete(':id/novedades/:novedadId')
+  @Roles('ADMIN', 'RRHH')
   @ApiOperation({ summary: 'Eliminar novedad' })
   removeNovedad(@Param('id') id: string, @Param('novedadId') novedadId: string) {
     return this.novedades.remove(id, novedadId)
   }
 
   @Post(':id/novedades/sync-humand')
+  @Roles('ADMIN', 'RRHH')
   @ApiOperation({ summary: 'Sincronizar novedades desde Humand (time-off requests)' })
   syncHumand(@Param('id') id: string) {
     return this.novedades.syncHumand(id)
@@ -111,6 +121,7 @@ export class LiquidacionesController {
   // ── Recibos ─────────────────────────────────────────────────────────────────
 
   @Post(':id/recibos/generar')
+  @Roles('ADMIN', 'RRHH')
   @ApiOperation({ summary: 'Generar recibos PDF para todas las liquidaciones calculadas del período' })
   generarRecibos(@Param('id') id: string) {
     return this.recibos.generarTodos(id)

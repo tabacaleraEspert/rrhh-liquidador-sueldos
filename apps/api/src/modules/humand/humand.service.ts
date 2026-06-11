@@ -14,7 +14,7 @@ export class HumandService {
         Authorization: `Basic ${process.env.HUMAND_API_KEY}`,
         'Content-Type': 'application/json',
       },
-      timeout: 15_000,
+      timeout: 45_000,
     })
   }
 
@@ -27,12 +27,6 @@ export class HumandService {
       const { data } = await this.client.get<any>('/users', {
         params: { page, limit: 50 },
       })
-
-      // Log primera página para ver la estructura real de la respuesta
-      if (page === 1) {
-        this.logger.debug(`Humand /users respuesta (keys): ${JSON.stringify(Object.keys(data))}`)
-        this.logger.debug(`Humand /users muestra: ${JSON.stringify(data).slice(0, 500)}`)
-      }
 
       // Soportar distintas estructuras posibles de la API
       const items: HumandUser[] = Array.isArray(data) ? data
@@ -57,15 +51,16 @@ export class HumandService {
   }
 
   async getTimeOffRequests(params?: {
-    from?: string
-    to?: string
-    status?: string
+    fromDate?: string
+    toDate?: string
+    states?: string
+    policyTypeIds?: string
   }): Promise<HumandTimeOffRequest[]> {
-    const { data } = await this.client.get<{ data: HumandTimeOffRequest[] }>(
+    const { data } = await this.client.get<{ items: HumandTimeOffRequest[]; count: number }>(
       '/time-off/requests',
       { params: { ...params, limit: 200 } },
     )
-    return data.data
+    return data.items ?? []
   }
 
   async getTimeTrackingEntries(params: {

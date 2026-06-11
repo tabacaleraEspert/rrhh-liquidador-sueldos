@@ -85,7 +85,12 @@ export class NovedadesService {
 
     let requests: any[] = []
     try {
-      requests = await this.humand.getTimeOffRequests({ from: desde, to: hasta, status: 'APPROVED' })
+      requests = await this.humand.getTimeOffRequests({
+        fromDate: desde,
+        toDate: hasta,
+        states: 'APPROVED',
+        policyTypeIds: '30371,30367,30368,183319',
+      })
     } catch (err) {
       this.logger.error(`Error obteniendo time-off de Humand: ${err}`)
       throw err
@@ -95,20 +100,18 @@ export class NovedadesService {
     let omitidas = 0
 
     for (const req of requests) {
-      const tipoNovedad = this.mapHumandTipo(req.type) as TipoNovedad | null
+      const tipoNovedad = this.mapHumandTipo(req.policyType.id) as TipoNovedad | null
       if (!tipoNovedad) { omitidas++; continue }
 
-      // Buscar empleado por legajo (employeeInternalId en Humand)
       const empleado = await this.prisma.empleado.findFirst({
-        where: { legajo: String(req.userId) },
+        where: { dni: req.creator.employeeInternalId },
       })
       if (!empleado) {
-        this.logger.warn(`Empleado con userId ${req.userId} no encontrado en la DB`)
+        this.logger.warn(`Empleado con DNI ${req.creator.employeeInternalId} no encontrado en la DB`)
         omitidas++
         continue
       }
 
-      // Evitar duplicados por referencia
       const refId = String(req.id)
       const existe = await this.prisma.novedad.findFirst({
         where: { periodoId, empleadoId: empleado.id, referencia: refId },
@@ -120,8 +123,8 @@ export class NovedadesService {
           periodoId,
           empleadoId: empleado.id,
           tipo: tipoNovedad,
-          descripcion: `${req.type} (Humand #${req.id})`,
-          cantidad: req.days,
+          descripcion: `${req.policyType.name} (Humand #${req.id})`,
+          cantidad: req.amountRequested,
           origen: 'HUMAND',
           referencia: refId,
         },
@@ -138,11 +141,13 @@ export class NovedadesService {
     return { creadas, omitidas }
   }
 
-  private mapHumandTipo(tipoHumand: string): string | null {
-    const t = tipoHumand?.toLowerCase() ?? ''
-    if (t.includes('vacacion')) return 'VACACIONES'
-    if (t.includes('enfermedad') || t.includes('médica') || t.includes('medica')) return 'LICENCIA_MEDICA'
-    if (t.includes('estudio') || t.includes('especial') || t.includes('licencia')) return 'LICENCIA_ESPECIAL'
-    return null
+  private mapHumandTipo(policyTypeId: number): string | null {
+    switch (policyTypeId) {
+      case 30371: return 'VACACIONES'
+      case 30367: return 'LICENCIA_MEDICA'
+      case 30368: return 'LICENCIA_ESPECIAL'
+      case 183319: return 'LICENCIA_ESPECIAL'
+      default: return null
+    }
   }
 }

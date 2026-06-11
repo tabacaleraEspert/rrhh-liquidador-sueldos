@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Post, Req, Res, UseGuards } from '@nestjs/common'
 import { ApiTags } from '@nestjs/swagger'
+import { Throttle } from '@nestjs/throttler'
 import type { Request, Response } from 'express'
 import { IsEmail, IsString, MinLength } from 'class-validator'
 import { AuthService } from './auth.service.js'
@@ -20,6 +21,7 @@ export class AuthController {
   constructor(private readonly service: AuthService) {}
 
   @Post('login')
+  @Throttle({ login: { ttl: 60000, limit: 10 } })
   async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
     const { token, user } = await this.service.login(dto.email, dto.password)
     res.cookie('access_token', token, {

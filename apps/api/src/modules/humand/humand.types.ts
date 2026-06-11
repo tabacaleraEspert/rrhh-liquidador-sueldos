@@ -39,13 +39,20 @@ export interface HumandUsersResponse {
 }
 
 export interface HumandTimeOffRequest {
-  id: string
-  userId: number
-  type: string
-  status: string
-  startDate: string
-  endDate: string
-  days: number
+  id: number
+  creator: {
+    employeeInternalId: string  // DNI del empleado
+    firstName: string
+    lastName: string
+  }
+  policyType: {
+    id: number
+    name: string
+  }
+  from: { date: string }
+  to: { date: string }
+  amountRequested: number
+  state: string
 }
 
 export interface HumandTimeTrackingEntry {

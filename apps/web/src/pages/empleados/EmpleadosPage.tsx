@@ -20,6 +20,7 @@ interface Empleado {
   sector?: string
   cargo?: string
   turno?: string
+  jerarquia?: string
   obraSocial?: string
   nroAfiliado?: string
   activo: boolean
@@ -271,9 +272,13 @@ export default function EmpleadosPage() {
                     <td className="text-sm text-base-content/70">{emp.sector ?? '—'}</td>
                     <td className="text-sm text-base-content/70">
                       {emp.categoria ? (
-                        <span className="badge badge-ghost badge-sm">{emp.categoria.codigo}</span>
+                        <span className="badge badge-ghost badge-sm">{emp.categoria.nombre}</span>
+                      ) : emp.jerarquia ? (
+                        <span className="text-warning/70 text-xs" title={`Jerarquía Humand: "${emp.jerarquia}" — sin match en categorías`}>
+                          ⚠ {emp.jerarquia}
+                        </span>
                       ) : (
-                        <span className="text-warning/70 text-xs">Sin cat.</span>
+                        <span className="text-base-content/30 text-xs">Sin cat.</span>
                       )}
                     </td>
                     <td className="text-sm text-base-content/70">{emp.obraSocial ?? '—'}</td>

@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { DashboardLayout } from '@/components/layouts/DashboardLayout'
 import { AuthLayout } from '@/components/layouts/AuthLayout'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
+import { RoleProtectedRoute } from '@/components/RoleProtectedRoute'
 import { LoginPage } from '@/pages/LoginPage'
 
 const DashboardPage = lazy(() => import('@/pages/DashboardPage'))
@@ -40,7 +41,9 @@ export default function App() {
               <Route path="/empleados/:id" element={<EmpleadoDetallePage />} />
               <Route path="/categorias" element={<CategoriasPage />} />
               <Route path="/feriados" element={<FeriadosPage />} />
-              <Route path="/configuracion" element={<ConfiguracionPage />} />
+              <Route element={<RoleProtectedRoute roles={['ADMIN']} />}>
+                <Route path="/configuracion" element={<ConfiguracionPage />} />
+              </Route>
               <Route path="/periodos" element={<PeriodosPage />} />
               <Route path="/periodos/:id" element={<PeriodoDetallePage />} />
               <Route path="/reportes" element={<ReportesPage />} />

@@ -2,11 +2,13 @@ import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@ne
 import { ApiCookieAuth, ApiQuery, ApiTags } from '@nestjs/swagger'
 import { EmpleadosService } from './empleados.service.js'
 import { AuthGuard } from '../auth/auth.guard.js'
+import { RolesGuard } from '../auth/roles.guard.js'
+import { Roles } from '../auth/roles.decorator.js'
 import { UpdateEmpleadoDto } from './dto/update-empleado.dto.js'
 
 @ApiTags('empleados')
 @ApiCookieAuth('session')
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, RolesGuard)
 @Controller('empleados')
 export class EmpleadosController {
   constructor(private readonly service: EmpleadosService) {}
@@ -50,11 +52,13 @@ export class EmpleadosController {
   }
 
   @Patch(':id')
+  @Roles('ADMIN', 'RRHH')
   update(@Param('id') id: string, @Body() dto: UpdateEmpleadoDto) {
     return this.service.update(id, dto)
   }
 
   @Post('sync')
+  @Roles('ADMIN', 'RRHH')
   syncFromHumand() {
     return this.service.syncFromHumand()
   }

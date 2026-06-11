@@ -106,8 +106,10 @@ export class EmpleadosService {
         getSegmentation(user, EmpleadosService.SEG_OBRA_SOCIAL) ??
         getField(user, EmpleadosService.SEG_OBRA_SOCIAL)
 
-      // Categoría: buscar en segmentations y hacer match por nombre en la DB
-      const categoriaNombre = getSegmentation(user, EmpleadosService.SEG_CATEGORIA)
+      // Categoría: intentar con grupo 'categoría', fallback a 'jerarquía' (nombre real en Humand Espert)
+      const categoriaNombre =
+        getSegmentation(user, EmpleadosService.SEG_CATEGORIA) ??
+        getSegmentation(user, EmpleadosService.SEG_JERARQUIA)
       let categoriaId: string | null = null
       if (categoriaNombre) {
         const cat = await this.prisma.categoria.findFirst({
@@ -115,7 +117,13 @@ export class EmpleadosService {
         })
         categoriaId = cat?.id ?? null
       }
-      if (!categoriaId) sinCategoria++
+      if (!categoriaId) {
+        const defaultCat = await this.prisma.categoria.findFirst({
+          where: { codigo: '01' },
+        })
+        categoriaId = defaultCat?.id ?? null
+        sinCategoria++
+      }
 
       const data = {
         nombre: user.firstName,

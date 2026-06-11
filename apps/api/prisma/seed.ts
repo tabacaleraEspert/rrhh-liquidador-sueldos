@@ -1,7 +1,12 @@
+import { randomBytes } from 'node:crypto'
 import { BasePresentismo, PrismaClient, TipoFeriado } from '@prisma/client'
 import bcrypt from 'bcrypt'
 
 const prisma = new PrismaClient()
+
+function generatePassword(): string {
+  return randomBytes(16).toString('base64url')
+}
 
 const FERIADOS_NACIONALES_2025 = [
   { fecha: '2025-01-01', nombre: 'Año Nuevo' },
@@ -49,6 +54,11 @@ const CATEGORIAS = [
   { codigo: '06', nombre: 'Supervisor de Línea', descripcion: 'Supervisor de línea de producción' },
   { codigo: '07', nombre: 'Encargado de Sección', descripcion: 'Encargado de sección o área productiva' },
   { codigo: 'ADM', nombre: 'Administrativo', descripcion: 'Personal administrativo general' },
+  // Jerarquías reales de Humand Espert — nombres exactos para que el sync auto-asigne categoría
+  { codigo: 'EMP', nombre: 'Empleado', descripcion: 'Personal operativo general (jerarquía Humand: Empleado)' },
+  { codigo: 'SUP', nombre: 'Supervisor de linea', descripcion: 'Supervisor de línea de producción (jerarquía Humand: Supervisor de linea)' },
+  { codigo: 'JEF', nombre: 'Jefe', descripcion: 'Jefe de área o sector (jerarquía Humand: Jefe)' },
+  { codigo: 'DIR', nombre: 'Directorio', descripcion: 'Personal de dirección (jerarquía Humand: Directorio)' },
 ]
 
 // Salarios de ejemplo vigentes desde enero 2025 (en pesos argentinos)
@@ -62,23 +72,34 @@ const ESCALAS_2025: Record<string, number> = {
   '06': 1_400_000,
   '07': 1_600_000,
   ADM: 980_000,
+  EMP: 950_000,
+  SUP: 1_400_000,
+  JEF: 1_800_000,
+  DIR: 2_500_000,
 }
 
 async function main() {
-  const passwordHash = await bcrypt.hash('Admin1234!', 10)
+  const existingAdmin = await prisma.usuario.findUnique({ where: { email: 'admin@espert.test' } })
 
-  const admin = await prisma.usuario.upsert({
-    where: { email: 'admin@espert.test' },
-    update: {},
-    create: {
-      email: 'admin@espert.test',
-      nombre: 'Administrador',
-      passwordHash,
-      rol: 'ADMIN',
-      activo: true,
-    },
-  })
-  console.log(`✅ Usuario admin: ${admin.email}`)
+  if (!existingAdmin) {
+    const plainPassword = generatePassword()
+    const passwordHash = await bcrypt.hash(plainPassword, 10)
+
+    await prisma.usuario.create({
+      data: {
+        email: 'admin@espert.test',
+        nombre: 'Administrador',
+        passwordHash,
+        rol: 'ADMIN',
+        activo: true,
+      },
+    })
+    console.log(`✅ Usuario admin creado: admin@espert.test`)
+    console.log(`🔑 Password inicial (solo se muestra una vez): ${plainPassword}`)
+    console.log(`   Cambiala inmediatamente después del primer login.`)
+  } else {
+    console.log(`ℹ️  Usuario admin ya existe: admin@espert.test (password no modificada)`)
+  }
 
   for (const cat of CATEGORIAS) {
     const categoria = await prisma.categoria.upsert({

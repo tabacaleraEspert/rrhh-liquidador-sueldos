@@ -4,10 +4,12 @@ import { ConfiguracionService } from './configuracion.service.js'
 import { CreateConvenioVersionDto } from './dto/create-convenio-version.dto.js'
 import { CreateParametroPrevisionalDto } from './dto/create-parametro-previsional.dto.js'
 import { AuthGuard } from '../auth/auth.guard.js'
+import { RolesGuard } from '../auth/roles.guard.js'
+import { Roles } from '../auth/roles.decorator.js'
 
 @ApiTags('configuracion')
 @ApiCookieAuth('session')
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, RolesGuard)
 @Controller('configuracion')
 export class ConfiguracionController {
   constructor(private readonly service: ConfiguracionService) {}
@@ -26,11 +28,13 @@ export class ConfiguracionController {
   }
 
   @Post('convenio')
+  @Roles('ADMIN')
   createConvenioVersion(@Body() dto: CreateConvenioVersionDto) {
     return this.service.createConvenioVersion(dto)
   }
 
   @Delete('convenio/:id')
+  @Roles('ADMIN')
   deleteConvenioVersion(@Param('id') id: string) {
     return this.service.deleteConvenioVersion(id)
   }
@@ -49,11 +53,13 @@ export class ConfiguracionController {
   }
 
   @Post('parametros-previsionales')
+  @Roles('ADMIN')
   createParametroPrevisional(@Body() dto: CreateParametroPrevisionalDto) {
     return this.service.createParametroPrevisional(dto)
   }
 
   @Delete('parametros-previsionales/:id')
+  @Roles('ADMIN')
   deleteParametroPrevisional(@Param('id') id: string) {
     return this.service.deleteParametroPrevisional(id)
   }
