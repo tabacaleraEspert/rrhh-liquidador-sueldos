@@ -184,7 +184,7 @@ model PeriodoLiquidacion {
   liquidaciones Liquidacion[]
   novedades     Novedad[]
 
-  @@unique([anio, mes])
+  @@unique([anio, mes, tipo])
   @@map("periodos_liquidacion")
 }
 

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { Prisma } from '@prisma/client'
-import { differenceInYears } from 'date-fns'
+import { differenceInCalendarDays, differenceInYears } from 'date-fns'
 
 // Tipos internos del calculador
 export interface TramoAntiguedad {
@@ -51,6 +51,13 @@ export interface ContextoCalculo {
     descripcion: string | null
   }>
   fechaCorte: Date
+  tipoPeriodo?: 'MENSUAL' | 'SAC_JUNIO' | 'SAC_DICIEMBRE'
+  sacDatos?: {
+    mejorRemuneracion: Prisma.Decimal
+    diasTrabajados: number
+    diasSemestre: number
+    semestre: '1er' | '2do'
+  }
 }
 
 export interface ItemLiquidacion {
@@ -80,6 +87,10 @@ const ZERO = D(0)
 @Injectable()
 export class CalculadorService {
   calcular(ctx: ContextoCalculo): ResultadoCalculo {
+    if (ctx.tipoPeriodo === 'SAC_JUNIO' || ctx.tipoPeriodo === 'SAC_DICIEMBRE') {
+      return this.calcularSAC(ctx)
+    }
+
     const items: ItemLiquidacion[] = []
     let orden = 1
 
@@ -263,6 +274,148 @@ export class CalculadorService {
         ? { id: escala.id, salarioBasico: escala.salarioBasico, vigenciaDesde: escala.vigenciaDesde }
         : null,
     }
+  }
+
+  private calcularSAC(ctx: ContextoCalculo): ResultadoCalculo {
+    const { convenio, parametros, sacDatos, tipoPeriodo } = ctx
+
+    if (!sacDatos) {
+      throw new Error('sacDatos es requerido para liquidaciones SAC')
+    }
+
+    const items: ItemLiquidacion[] = []
+    let orden = 1
+
+    const haber = (codigo: string, descripcion: string, importe: Prisma.Decimal) => {
+      items.push({ codigo, descripcion, tipo: 'HABER', importe, orden: orden++ })
+    }
+    const deduccion = (codigo: string, descripcion: string, importe: Prisma.Decimal) => {
+      items.push({ codigo, descripcion, tipo: 'DEDUCCION', importe, orden: orden++ })
+    }
+    const informativo = (codigo: string, descripcion: string, importe: Prisma.Decimal) => {
+      items.push({ codigo, descripcion, tipo: 'INFORMATIVO', importe, orden: orden++ })
+    }
+
+    const { mejorRemuneracion, diasTrabajados, diasSemestre } = sacDatos
+
+    // ── 1. SAC bruto ──────────────────────────────────────────────────────────
+    const sacBruto = mejorRemuneracion
+      .mul('0.5')
+      .mul(diasTrabajados)
+      .div(diasSemestre)
+      .toDecimalPlaces(2)
+
+    const label = tipoPeriodo === 'SAC_JUNIO' ? '1er' : '2do'
+    haber(
+      '100',
+      `SAC ${label} semestre (mejor rem. $${mejorRemuneracion.toFixed(2)}, ${diasTrabajados}/${diasSemestre} días)`,
+      sacBruto,
+    )
+
+    // ── 2. Base imponible con tope ────────────────────────────────────────────
+    let baseImponible = sacBruto
+    if (parametros.topeMaximoImponible?.gt(ZERO)) {
+      baseImponible = Prisma.Decimal.min(sacBruto, parametros.topeMaximoImponible)
+    }
+
+    // ── 3. Aportes del trabajador ─────────────────────────────────────────────
+    const jubilacion = baseImponible.mul(parametros.jubilacionEmpleado).div(100).toDecimalPlaces(2)
+    deduccion('160', `Jubilación SAC (${parametros.jubilacionEmpleado}%)`, jubilacion)
+
+    const pami = baseImponible.mul(parametros.inssjpEmpleado).div(100).toDecimalPlaces(2)
+    deduccion('161', `PAMI SAC (${parametros.inssjpEmpleado}%)`, pami)
+
+    const obraSocial = baseImponible.mul(parametros.obraSocialEmpleado).div(100).toDecimalPlaces(2)
+    deduccion('162', `Obra social SAC (${parametros.obraSocialEmpleado}%)`, obraSocial)
+
+    const cuotaSindical = sacBruto.mul(convenio.cuotaSindical).div(100).toDecimalPlaces(2)
+    if (cuotaSindical.gt(ZERO)) {
+      deduccion('163', `Cuota sindical SAC (${convenio.cuotaSindical}%)`, cuotaSindical)
+    }
+
+    // ── 4. Contribuciones patronales (informativo) ────────────────────────────
+    const pctPatronal = parametros.jubilacionPatronal
+      .add(parametros.asignacionesFamiliares)
+      .add(parametros.fondoDesempleo)
+      .add(parametros.inssjpPatronal)
+      .add(parametros.obraSocialPatronal)
+
+    const contribPatronal = baseImponible.mul(pctPatronal).div(100).toDecimalPlaces(2)
+    informativo('190', `Contribuciones patronales SAC (${pctPatronal}%)`, contribPatronal)
+
+    // ── Totales ───────────────────────────────────────────────────────────────
+    const totalHaberes = items
+      .filter((i) => i.tipo === 'HABER')
+      .reduce((acc, i) => acc.add(i.importe), ZERO)
+      .toDecimalPlaces(2)
+
+    const totalDeducciones = items
+      .filter((i) => i.tipo === 'DEDUCCION')
+      .reduce((acc, i) => acc.add(i.importe), ZERO)
+      .toDecimalPlaces(2)
+
+    const neto = totalHaberes.sub(totalDeducciones).toDecimalPlaces(2)
+
+    return {
+      items,
+      totalHaberes,
+      totalDeducciones,
+      totalContribPatronal: contribPatronal,
+      neto,
+      snapshotConvenio: {
+        id: convenio.id,
+        divisor: convenio.divisor,
+        porcentajePresentismo: convenio.porcentajePresentismo,
+        basePresentismo: convenio.basePresentismo,
+        cuotaSindical: convenio.cuotaSindical,
+        cuotaSolidaria: convenio.cuotaSolidaria,
+        tramosAntiguedad: convenio.tramosAntiguedad,
+      },
+      snapshotParametros: {
+        id: parametros.id,
+        jubilacionEmpleado: parametros.jubilacionEmpleado,
+        inssjpEmpleado: parametros.inssjpEmpleado,
+        obraSocialEmpleado: parametros.obraSocialEmpleado,
+        jubilacionPatronal: parametros.jubilacionPatronal,
+        asignacionesFamiliares: parametros.asignacionesFamiliares,
+        fondoDesempleo: parametros.fondoDesempleo,
+        inssjpPatronal: parametros.inssjpPatronal,
+        obraSocialPatronal: parametros.obraSocialPatronal,
+        topeMaximoImponible: parametros.topeMaximoImponible,
+      },
+      snapshotEscala: null,
+    }
+  }
+
+  static calcularDiasTrabajados(
+    fechaIngreso: Date,
+    inicioSemestre: Date,
+    finSemestre: Date,
+    novedades: Array<{ tipo: string; cantidad: Prisma.Decimal | null }>,
+  ): number {
+    const inicio = fechaIngreso > inicioSemestre ? fechaIngreso : inicioSemestre
+    const dias = differenceInCalendarDays(finSemestre, inicio) + 1
+
+    const ausencias = novedades
+      .filter((n) => n.tipo === 'AUSENCIA_INJUSTIFICADA' || n.tipo === 'SUSPENSION')
+      .reduce((acc, n) => acc + (n.cantidad?.toNumber() ?? 0), 0)
+
+    return Math.max(0, dias - ausencias)
+  }
+
+  static getRangoSemestre(anio: number, tipo: 'SAC_JUNIO' | 'SAC_DICIEMBRE') {
+    if (tipo === 'SAC_JUNIO') {
+      return { inicio: new Date(anio, 0, 1), fin: new Date(anio, 5, 30) }
+    }
+    return { inicio: new Date(anio, 6, 1), fin: new Date(anio, 11, 31) }
+  }
+
+  static getDiasSemestre(anio: number, tipo: 'SAC_JUNIO' | 'SAC_DICIEMBRE'): number {
+    if (tipo === 'SAC_JUNIO') {
+      const esBisiesto = new Date(anio, 1, 29).getMonth() === 1
+      return esBisiesto ? 182 : 181
+    }
+    return 184
   }
 
   private calcularPctAntiguedad(anios: number, tramos: TramoAntiguedad[]): number {

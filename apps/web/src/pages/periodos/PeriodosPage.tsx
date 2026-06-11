@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, FileText, ChevronRight, Lock } from 'lucide-react'
+import { Plus, FileText, ChevronRight, Lock, Trash2 } from 'lucide-react'
 import { api } from '@/lib/api'
+import { useAuthStore } from '@/store/auth.store'
 
 interface Periodo {
   id: string
@@ -48,21 +49,31 @@ function calcFechas(anio: number, mes: number) {
   return { desde, hasta }
 }
 
-function inferirTipo(mes: number): 'MENSUAL' | 'SAC_JUNIO' | 'SAC_DICIEMBRE' {
-  if (mes === 6) return 'SAC_JUNIO'
-  if (mes === 12) return 'SAC_DICIEMBRE'
-  return 'MENSUAL'
+function tiposPosibles(mes: number): Array<{ value: 'MENSUAL' | 'SAC_JUNIO' | 'SAC_DICIEMBRE'; label: string }> {
+  if (mes === 6) return [
+    { value: 'MENSUAL', label: 'Mensual' },
+    { value: 'SAC_JUNIO', label: 'SAC 1er semestre' },
+  ]
+  if (mes === 12) return [
+    { value: 'MENSUAL', label: 'Mensual' },
+    { value: 'SAC_DICIEMBRE', label: 'SAC 2do semestre' },
+  ]
+  return [{ value: 'MENSUAL', label: 'Mensual' }]
 }
 
 export default function PeriodosPage() {
   const navigate = useNavigate()
+  const user = useAuthStore((s) => s.user)
   const [periodos, setPeriodos] = useState<Periodo[]>([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState<Periodo | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   const hoy = new Date()
   const [formAnio, setFormAnio] = useState(hoy.getFullYear())
   const [formMes, setFormMes] = useState(hoy.getMonth() + 1)
+  const [formTipo, setFormTipo] = useState<'MENSUAL' | 'SAC_JUNIO' | 'SAC_DICIEMBRE'>('MENSUAL')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -78,6 +89,12 @@ export default function PeriodosPage() {
     }
   }
 
+  function handleMesChange(mes: number) {
+    setFormMes(mes)
+    setFormTipo('MENSUAL')
+    setError(null)
+  }
+
   async function createPeriodo() {
     setSaving(true)
     setError(null)
@@ -86,7 +103,7 @@ export default function PeriodosPage() {
       await api.post('/periodos', {
         anio: formAnio,
         mes: formMes,
-        tipo: inferirTipo(formMes),
+        tipo: formTipo,
         fechaDesde: desde,
         fechaHasta: hasta,
       })
@@ -96,6 +113,18 @@ export default function PeriodosPage() {
       setError(err.response?.data?.message ?? 'Error al crear el período')
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function deletePeriodo() {
+    if (!confirmDelete) return
+    setDeleting(true)
+    try {
+      await api.delete(`/periodos/${confirmDelete.id}`)
+      setConfirmDelete(null)
+      load()
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -174,7 +203,16 @@ export default function PeriodosPage() {
                     <td className="text-right font-mono text-sm">
                       {p._count.liquidaciones}
                     </td>
-                    <td>
+                    <td className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                      {user?.rol === 'ADMIN' && p.estado === 'BORRADOR' && (
+                        <button
+                          className="btn btn-ghost btn-xs text-error hover:bg-error/10"
+                          onClick={() => setConfirmDelete(p)}
+                          title="Eliminar período"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                       <ChevronRight className="w-4 h-4 text-base-content/30" />
                     </td>
                   </tr>
@@ -182,6 +220,40 @@ export default function PeriodosPage() {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {/* Modal confirmar eliminación */}
+      {confirmDelete && (
+        <div className="modal modal-open">
+          <div className="modal-box max-w-sm">
+            <h3 className="font-bold text-lg">Eliminar período</h3>
+            <p className="py-4 text-sm text-base-content/70">
+              ¿Confirmás que querés eliminar el período{' '}
+              <span className="font-semibold text-base-content">
+                {MESES[confirmDelete.mes]} {confirmDelete.anio}
+              </span>
+              ? Esta acción no se puede deshacer.
+            </p>
+            <div className="modal-action">
+              <button
+                className="btn btn-ghost btn-sm"
+                onClick={() => setConfirmDelete(null)}
+                disabled={deleting}
+              >
+                Cancelar
+              </button>
+              <button
+                className="btn btn-error btn-sm"
+                onClick={deletePeriodo}
+                disabled={deleting}
+              >
+                {deleting && <span className="loading loading-spinner loading-xs" />}
+                Eliminar
+              </button>
+            </div>
+          </div>
+          <div className="modal-backdrop bg-black/40" onClick={() => setConfirmDelete(null)} />
         </div>
       )}
 
@@ -209,7 +281,7 @@ export default function PeriodosPage() {
                   <select
                     className="select select-bordered select-sm"
                     value={formMes}
-                    onChange={(e) => setFormMes(Number(e.target.value))}
+                    onChange={(e) => handleMesChange(Number(e.target.value))}
                   >
                     {MESES.slice(1).map((m, i) => (
                       <option key={i + 1} value={i + 1}>{m}</option>
@@ -217,6 +289,27 @@ export default function PeriodosPage() {
                   </select>
                 </div>
               </div>
+
+              {(formMes === 6 || formMes === 12) && (
+                <div className="form-control">
+                  <label className="label"><span className="label-text text-xs">Tipo de liquidación</span></label>
+                  <div className="flex gap-3">
+                    {tiposPosibles(formMes).map((op) => (
+                      <label key={op.value} className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          className="radio radio-primary radio-sm"
+                          name="formTipo"
+                          value={op.value}
+                          checked={formTipo === op.value}
+                          onChange={() => setFormTipo(op.value)}
+                        />
+                        <span className="text-sm">{op.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="bg-base-300 rounded-lg px-4 py-3 text-sm space-y-1">
                 <div className="flex justify-between">
@@ -229,7 +322,7 @@ export default function PeriodosPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-base-content/50">Tipo</span>
-                  <span className="font-medium">{TIPO_LABEL[inferirTipo(formMes)]}</span>
+                  <span className="font-medium">{TIPO_LABEL[formTipo]}</span>
                 </div>
               </div>
 
@@ -239,7 +332,7 @@ export default function PeriodosPage() {
             </div>
 
             <div className="modal-action">
-              <button className="btn btn-ghost btn-sm" onClick={() => { setShowModal(false); setError(null) }}>
+              <button className="btn btn-ghost btn-sm" onClick={() => { setShowModal(false); setError(null); setFormTipo('MENSUAL') }}>
                 Cancelar
               </button>
               <button
@@ -252,7 +345,7 @@ export default function PeriodosPage() {
               </button>
             </div>
           </div>
-          <div className="modal-backdrop bg-black/40" onClick={() => { setShowModal(false); setError(null) }} />
+          <div className="modal-backdrop bg-black/40" onClick={() => { setShowModal(false); setError(null); setFormTipo('MENSUAL') }} />
         </div>
       )}
     </div>

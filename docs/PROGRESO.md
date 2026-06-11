@@ -92,7 +92,7 @@
 
 ---
 
-## FASE 2 — Motor de liquidación ✅ COMPLETA
+## FASE 2 — Motor de liquidación ⚠️ INCOMPLETA (SAC pendiente)
 
 **Desbloqueado:** Datos maestros completados (escalas, categorías, config CCT, parámetros AFIP).
 
@@ -104,8 +104,8 @@
 - ✅ `totalContribPatronal` + snapshots JSON (convenio/params/escala) en `Liquidacion`
 - ✅ `date-fns` instalado en API
 
-### 2.2 Motor de cálculo (backend) ✅ (2026-06-11)
-- ✅ `CalculadorService` — pipeline CCT 410/05 completo:
+### 2.2 Motor de cálculo (backend) ⚠️ PARCIAL (2026-06-11)
+- ✅ `CalculadorService` — pipeline CCT 410/05 mensual completo:
   - Básico (por escala vigente a fecha de corte)
   - Antigüedad (tramos escalonados desde `ConvenioVersion.tramosAntiguedad`)
   - Presentismo (con/sin BASICO_MAS_ANTIGUEDAD, se pierde con faltas injustificadas)
@@ -119,6 +119,7 @@
 - ✅ `LiquidacionesService` — orquesta DB: upsert liquidación + items
 - ✅ `NovedadesService` — CRUD novedades + sync Humand time-off (vacaciones/licencias)
 - ✅ `LiquidacionesModule` registrado en `AppModule`
+- ⏳ **SAC no implementado** — `TipoPeriodo` enum existe (SAC_JUNIO/SAC_DICIEMBRE) pero el `CalculadorService` ignora el tipo de período y ejecuta el pipeline mensual. Ver `docs/sac-aguinaldo.md`.
 
 ### 2.3 Endpoints REST ✅ (2026-06-11)
 - ✅ `GET /periodos` — listar
@@ -257,6 +258,7 @@
 | 5 | Feriados 2025/2026 | Dario | 🟡 ALTA |
 | 6 | folderId Humand para recibos | RRHH / Humand | 🟠 MEDIA |
 | 7 | Usuario admin inicial (seed) | Dario | 🟡 ALTA |
+| 8 | **SAC — implementar cálculo en `CalculadorService`** (ver `docs/sac-aguinaldo.md`) | Dev | 🟡 ALTA |
 
 ---
 
@@ -285,3 +287,6 @@
 | 2026-06-11 | Fase 4.4: utils/cuil.ts (validarCuil — dígito verificador + prefijo), GET /periodos/:id/validar-cuiles, botón Validar CUILes + modal de resultados en PeriodoDetallePage |
 | 2026-06-11 | Fase 6 completa: ReportesModule (costo laboral, comparativo, obra social, Excel .xlsx con exceljs), ReportesPage con 3 tabs + selector período + descarga Excel |
 | 2026-06-11 | Fase C (backlog empleados): Tab Novedades + Tab Asistencia en EmpleadoDetallePage — nuevos endpoints GET /empleados/:id/novedades y GET /empleados/:id/asistencia |
+| 2026-06-11 | Seguridad: remediación OWASP Top 10 (RolesGuard, ThrottlerGuard, helmet, JWT_SECRET fail-fast, seed password aleatoria, sin logs PII Humand) |
+| 2026-06-11 | DELETE /periodos/:id (solo BORRADOR, solo ADMIN) + botón eliminar en PeriodosPage con modal de confirmación |
+| 2026-06-11 | Documentación SAC: docs/sac-aguinaldo.md — plan completo de implementación (fórmula, aportes, casos borde, archivos a modificar); PROGRESO actualizado |

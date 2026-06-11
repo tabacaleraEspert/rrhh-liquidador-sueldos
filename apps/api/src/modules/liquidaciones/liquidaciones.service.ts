@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service.js'
 import { CalculadorService, ContextoCalculo, TramoAntiguedad } from './calculador.service.js'
+import { Prisma } from '@prisma/client'
 import { CreatePeriodoDto, TipoPeriodoDto } from './dto/create-periodo.dto.js'
 
 @Injectable()
@@ -29,14 +30,14 @@ export class LiquidacionesService {
   }
 
   async createPeriodo(dto: CreatePeriodoDto) {
+    const tipo = dto.tipo ?? this.inferirTipo(dto.mes)
+
     const existing = await this.prisma.periodoLiquidacion.findUnique({
-      where: { anio_mes: { anio: dto.anio, mes: dto.mes } },
+      where: { anio_mes_tipo: { anio: dto.anio, mes: dto.mes, tipo } },
     })
     if (existing) {
-      throw new BadRequestException(`Ya existe un período para ${dto.mes}/${dto.anio}`)
+      throw new BadRequestException(`Ya existe un período ${tipo} para ${dto.mes}/${dto.anio}`)
     }
-
-    const tipo = dto.tipo ?? this.inferirTipo(dto.mes)
 
     return this.prisma.periodoLiquidacion.create({
       data: {
@@ -93,7 +94,7 @@ export class LiquidacionesService {
 
     for (const empleado of empleados) {
       try {
-        await this.calcularLiquidacion(periodoId, empleado.id, periodo.fechaHasta)
+        await this.calcularLiquidacion(periodoId, empleado.id, periodo.fechaHasta, periodo.tipo as TipoPeriodoDto, periodo.anio)
         results.ok++
       } catch (err) {
         this.logger.warn(`Error calculando empleado ${empleado.id}: ${err}`)
@@ -111,11 +112,22 @@ export class LiquidacionesService {
     if (periodo.estado === 'CERRADO') {
       throw new BadRequestException('El período está cerrado')
     }
-    await this.calcularLiquidacion(periodoId, empleadoId, periodo.fechaHasta)
+    await this.calcularLiquidacion(periodoId, empleadoId, periodo.fechaHasta, periodo.tipo as TipoPeriodoDto, periodo.anio)
     return this.prisma.liquidacion.findUnique({
       where: { periodoId_empleadoId: { periodoId, empleadoId } },
       include: { items: { orderBy: { orden: 'asc' } } },
     })
+  }
+
+  async deletePeriodo(periodoId: string) {
+    const periodo = await this.prisma.periodoLiquidacion.findUnique({ where: { id: periodoId } })
+    if (!periodo) throw new NotFoundException(`Período ${periodoId} no encontrado`)
+    if (periodo.estado !== 'BORRADOR') {
+      throw new BadRequestException('Solo se pueden eliminar períodos en estado BORRADOR')
+    }
+
+    await this.prisma.periodoLiquidacion.delete({ where: { id: periodoId } })
+    return { deleted: true, id: periodoId }
   }
 
   async cerrarPeriodo(periodoId: string) {
@@ -137,6 +149,8 @@ export class LiquidacionesService {
     periodoId: string,
     empleadoId: string,
     fechaCorte: Date,
+    tipoPeriodo: TipoPeriodoDto,
+    anio: number,
   ) {
     const empleado = await this.prisma.empleado.findUnique({
       where: { id: empleadoId },
@@ -170,6 +184,64 @@ export class LiquidacionesService {
     const novedadesRaw = await this.prisma.novedad.findMany({
       where: { periodoId, empleadoId },
     })
+
+    // ── SAC: calcular mejorRemuneracion y días trabajados ──────────────────────
+    let sacDatos: ContextoCalculo['sacDatos']
+    if (tipoPeriodo === TipoPeriodoDto.SAC_JUNIO || tipoPeriodo === TipoPeriodoDto.SAC_DICIEMBRE) {
+      const tipoSAC = tipoPeriodo as 'SAC_JUNIO' | 'SAC_DICIEMBRE'
+      const { inicio, fin } = CalculadorService.getRangoSemestre(anio, tipoSAC)
+      const diasSemestre = CalculadorService.getDiasSemestre(anio, tipoSAC)
+
+      const liquidacionesSemestre = await this.prisma.liquidacion.findMany({
+        where: {
+          empleadoId,
+          estado: { in: ['CALCULADO', 'CERRADO'] },
+          periodo: {
+            anio,
+            tipo: 'MENSUAL',
+            fechaHasta: { gte: inicio, lte: fin },
+          },
+        },
+        select: { totalHaberes: true },
+      })
+
+      if (liquidacionesSemestre.length === 0) {
+        this.logger.warn(
+          `SAC: empleado ${empleadoId} no tiene liquidaciones mensuales en el semestre ${anio}/${tipoSAC}`,
+        )
+      }
+
+      const mejorRemuneracion =
+        liquidacionesSemestre.length > 0
+          ? liquidacionesSemestre.reduce(
+              (max, liq) => (liq.totalHaberes.gt(max) ? liq.totalHaberes : max),
+              new Prisma.Decimal(0),
+            )
+          : new Prisma.Decimal(0)
+
+      const novedadesSemestre = await this.prisma.novedad.findMany({
+        where: {
+          empleadoId,
+          periodo: { anio, tipo: 'MENSUAL', fechaHasta: { gte: inicio, lte: fin } },
+          tipo: { in: ['AUSENCIA_INJUSTIFICADA', 'SUSPENSION'] },
+        },
+        select: { tipo: true, cantidad: true },
+      })
+
+      const diasTrabajados = CalculadorService.calcularDiasTrabajados(
+        empleado.fechaIngreso,
+        inicio,
+        fin,
+        novedadesSemestre,
+      )
+
+      sacDatos = {
+        mejorRemuneracion,
+        diasTrabajados,
+        diasSemestre,
+        semestre: tipoSAC === 'SAC_JUNIO' ? '1er' : '2do',
+      }
+    }
 
     const ctx: ContextoCalculo = {
       empleado: {
@@ -213,6 +285,8 @@ export class LiquidacionesService {
         descripcion: n.descripcion,
       })),
       fechaCorte,
+      tipoPeriodo,
+      sacDatos,
     }
 
     const resultado = this.calculador.calcular(ctx)

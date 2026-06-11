@@ -71,6 +71,13 @@ export class LiquidacionesController {
     return this.liquidaciones.recalcularEmpleado(id, empleadoId)
   }
 
+  @Delete(':id')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Eliminar un período en estado BORRADOR' })
+  deletePeriodo(@Param('id') id: string) {
+    return this.liquidaciones.deletePeriodo(id)
+  }
+
   @Post(':id/cerrar')
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Cerrar el período (inmutable)' })
