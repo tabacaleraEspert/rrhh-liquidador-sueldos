@@ -5,6 +5,10 @@
 > a Bejerman en el proceso de liquidación de sueldos. La app pasa de ser un "conector"
 > a ser el sistema de registro, cálculo, cumplimiento y pago.
 
+> **Pendientes y gestiones necesarias:**
+> Ver [`docs/pendientes.md`](pendientes.md) — [PDF](pendientes.pdf)
+> Contiene el detalle de cada bloqueante, quién debe resolverlo y qué se implementa una vez desbloqueado.
+
 ---
 
 ## Qué cambia respecto al plan original
@@ -164,11 +168,20 @@ Entrada manual (por RRHH en esta app)
 
 ```
 FASE 0 (hecho) ──── Scaffold + Empleados + UI shell
-FASE 1 ─────────── Datos maestros (categorías, escalas, CCT)
-FASE 2 ─────────── Motor de cálculo + Novedades + Recibos PDF
-FASE 3 ─────────── Pago bancario + F.931 + LSD
-FASE 4 ─────────── Ganancias 4ta + Reportes avanzados
-FASE 5 ─────────── TADEVA (segunda empresa, régimen día/hora)
+FASE 1 (hecho) ──── Datos maestros (categorías, escalas, CCT)
+FASE 2 (hecho) ──── Motor de cálculo + Novedades
+FASE 3 ──────────── Recibos PDF + Exportaciones fiscales
+  3.1 (hecho) ───── Recibos PDF (LCT Art. 140, pdfkit)
+  3.2 (bloqueado) ─ Exportación Bejerman (falta TXT ejemplo de Fernando)
+  3.3 (hecho) ───── F.931 — archivo SiAp/SICOSS (aportes y contribuciones)
+FASE 4 ──────────── Integración ARCA/AFIP
+  4.1 (hecho) ───── Libro de Sueldos Digital (RG 3781 — subida mensual a AFIP)
+  4.2 (bloqueado) ─ SIRADIG — consulta deducciones declaradas por empleado
+  4.3 (bloqueado) ─ Retención Ganancias 4ta categoría + F.649 anual
+  4.4 (hecho) ───── Validación CUIL (algoritmo local — dígito verificador)
+FASE 5 ──────────── Pago bancario (archivo acreditación haberes por banco)
+FASE 6 (hecho) ──── Reportes avanzados + exportación contabilidad
+FASE 7 ──────────── TADEVA (segunda empresa, régimen día/hora)
 ```
 
 ---

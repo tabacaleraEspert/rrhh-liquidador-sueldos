@@ -18,6 +18,9 @@ export interface HumandUser {
   nickname?: string | null
   hiringDate?: string
   terminationDate?: string
+  birthdate?: string | null
+  phoneNumber?: string | null
+  profileImage?: string | null
   position?: string           // Cargo
   department?: string
   status: 'ACTIVE' | 'INACTIVE'
@@ -46,12 +49,15 @@ export interface HumandTimeOffRequest {
 }
 
 export interface HumandTimeTrackingEntry {
-  id: string
-  userId: number
-  date: string
-  checkIn?: string
-  checkOut?: string
-  totalMinutes?: number
+  id: number
+  employeeId: string       // DNI (employeeInternalId)
+  userId?: number
+  referenceDate: string    // Fecha del turno (YYYY-MM-DD), igual para START y END aunque el END sea al día siguiente
+  time: string             // Timestamp UTC del fichaje
+  type: 'START' | 'END'
+  source?: string
+  site?: { id: number; name: string } | null
+  comment?: string | null
 }
 
 // Helpers para extraer campos del array fields[]

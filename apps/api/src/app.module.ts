@@ -7,6 +7,11 @@ import { UsuariosModule } from './modules/usuarios/usuarios.module.js'
 import { HumandModule } from './modules/humand/humand.module.js'
 import { EmpleadosModule } from './modules/empleados/empleados.module.js'
 import { HealthModule } from './modules/health/health.module.js'
+import { CategoriasModule } from './modules/categorias/categorias.module.js'
+import { FeriadosModule } from './modules/feriados/feriados.module.js'
+import { ConfiguracionModule } from './modules/configuracion/configuracion.module.js'
+import { LiquidacionesModule } from './modules/liquidaciones/liquidaciones.module.js'
+import { ReportesModule } from './modules/reportes/reportes.module.js'
 
 @Module({
   imports: [
@@ -17,6 +22,11 @@ import { HealthModule } from './modules/health/health.module.js'
     UsuariosModule,
     HumandModule,
     EmpleadosModule,
+    CategoriasModule,
+    FeriadosModule,
+    ConfiguracionModule,
+    LiquidacionesModule,
+    ReportesModule,
     HealthModule,
   ],
 })

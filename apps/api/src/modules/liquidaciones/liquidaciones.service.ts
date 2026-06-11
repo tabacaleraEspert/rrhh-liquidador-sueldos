@@ -1,0 +1,287 @@
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common'
+import { PrismaService } from '../prisma/prisma.service.js'
+import { CalculadorService, ContextoCalculo, TramoAntiguedad } from './calculador.service.js'
+import { CreatePeriodoDto, TipoPeriodoDto } from './dto/create-periodo.dto.js'
+
+@Injectable()
+export class LiquidacionesService {
+  private readonly logger = new Logger(LiquidacionesService.name)
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly calculador: CalculadorService,
+  ) {}
+
+  // ── Períodos ────────────────────────────────────────────────────────────────
+
+  async listPeriodos() {
+    return this.prisma.periodoLiquidacion.findMany({
+      orderBy: [{ anio: 'desc' }, { mes: 'desc' }],
+      include: {
+        _count: { select: { liquidaciones: true } },
+      },
+    })
+  }
+
+  async createPeriodo(dto: CreatePeriodoDto) {
+    const existing = await this.prisma.periodoLiquidacion.findUnique({
+      where: { anio_mes: { anio: dto.anio, mes: dto.mes } },
+    })
+    if (existing) {
+      throw new BadRequestException(`Ya existe un período para ${dto.mes}/${dto.anio}`)
+    }
+
+    const tipo = dto.tipo ?? this.inferirTipo(dto.mes)
+
+    return this.prisma.periodoLiquidacion.create({
+      data: {
+        anio: dto.anio,
+        mes: dto.mes,
+        tipo,
+        fechaDesde: new Date(dto.fechaDesde),
+        fechaHasta: new Date(dto.fechaHasta),
+      },
+    })
+  }
+
+  async getPeriodo(id: string) {
+    const periodo = await this.prisma.periodoLiquidacion.findUnique({
+      where: { id },
+      include: {
+        liquidaciones: {
+          include: {
+            empleado: { include: { categoria: true } },
+            items: { orderBy: { orden: 'asc' } },
+            recibo: { select: { generadoEn: true } },
+          },
+          orderBy: { empleado: { apellido: 'asc' } },
+        },
+        _count: { select: { novedades: true } },
+      },
+    })
+    if (!periodo) throw new NotFoundException(`Período ${id} no encontrado`)
+    return periodo
+  }
+
+  // ── Cálculo masivo ──────────────────────────────────────────────────────────
+
+  async calcularPeriodo(periodoId: string) {
+    const periodo = await this.prisma.periodoLiquidacion.findUnique({
+      where: { id: periodoId },
+    })
+    if (!periodo) throw new NotFoundException(`Período ${periodoId} no encontrado`)
+    if (periodo.estado === 'CERRADO') {
+      throw new BadRequestException('El período está cerrado y no se puede recalcular')
+    }
+
+    await this.prisma.periodoLiquidacion.update({
+      where: { id: periodoId },
+      data: { estado: 'EN_PROCESO' },
+    })
+
+    const empleados = await this.prisma.empleado.findMany({
+      where: { activo: true },
+      include: { categoria: { include: { escalas: { orderBy: { vigenciaDesde: 'desc' } } } } },
+    })
+
+    const results = { ok: 0, errors: 0, total: empleados.length }
+
+    for (const empleado of empleados) {
+      try {
+        await this.calcularLiquidacion(periodoId, empleado.id, periodo.fechaHasta)
+        results.ok++
+      } catch (err) {
+        this.logger.warn(`Error calculando empleado ${empleado.id}: ${err}`)
+        results.errors++
+      }
+    }
+
+    this.logger.log(`Período ${periodoId}: ${results.ok} ok, ${results.errors} errores`)
+    return results
+  }
+
+  async recalcularEmpleado(periodoId: string, empleadoId: string) {
+    const periodo = await this.prisma.periodoLiquidacion.findUnique({ where: { id: periodoId } })
+    if (!periodo) throw new NotFoundException(`Período ${periodoId} no encontrado`)
+    if (periodo.estado === 'CERRADO') {
+      throw new BadRequestException('El período está cerrado')
+    }
+    await this.calcularLiquidacion(periodoId, empleadoId, periodo.fechaHasta)
+    return this.prisma.liquidacion.findUnique({
+      where: { periodoId_empleadoId: { periodoId, empleadoId } },
+      include: { items: { orderBy: { orden: 'asc' } } },
+    })
+  }
+
+  async cerrarPeriodo(periodoId: string) {
+    const periodo = await this.prisma.periodoLiquidacion.findUnique({ where: { id: periodoId } })
+    if (!periodo) throw new NotFoundException(`Período ${periodoId} no encontrado`)
+    if (periodo.estado === 'CERRADO') {
+      throw new BadRequestException('El período ya está cerrado')
+    }
+
+    return this.prisma.periodoLiquidacion.update({
+      where: { id: periodoId },
+      data: { estado: 'CERRADO', cerradoEn: new Date() },
+    })
+  }
+
+  // ── Lógica de cálculo individual ─────────────────────────────────────────────
+
+  private async calcularLiquidacion(
+    periodoId: string,
+    empleadoId: string,
+    fechaCorte: Date,
+  ) {
+    const empleado = await this.prisma.empleado.findUnique({
+      where: { id: empleadoId },
+      include: { categoria: true },
+    })
+    if (!empleado) throw new NotFoundException(`Empleado ${empleadoId} no encontrado`)
+
+    const escala = empleado.categoriaId
+      ? await this.prisma.escalaSalarial.findFirst({
+          where: {
+            categoriaId: empleado.categoriaId,
+            vigenciaDesde: { lte: fechaCorte },
+            OR: [{ vigenciaHasta: null }, { vigenciaHasta: { gte: fechaCorte } }],
+          },
+          orderBy: { vigenciaDesde: 'desc' },
+        })
+      : null
+
+    const convenioRaw = await this.prisma.convenioVersion.findFirst({
+      where: { vigenciaDesde: { lte: fechaCorte } },
+      orderBy: { vigenciaDesde: 'desc' },
+    })
+    if (!convenioRaw) throw new BadRequestException('No hay convenio vigente configurado')
+
+    const parametrosRaw = await this.prisma.parametroPrevisional.findFirst({
+      where: { vigenciaDesde: { lte: fechaCorte } },
+      orderBy: { vigenciaDesde: 'desc' },
+    })
+    if (!parametrosRaw) throw new BadRequestException('No hay parámetros previsionales configurados')
+
+    const novedadesRaw = await this.prisma.novedad.findMany({
+      where: { periodoId, empleadoId },
+    })
+
+    const ctx: ContextoCalculo = {
+      empleado: {
+        id: empleado.id,
+        fechaIngreso: empleado.fechaIngreso,
+        cuil: empleado.cuil,
+        nombre: empleado.nombre,
+        apellido: empleado.apellido,
+        categoria: empleado.categoria
+          ? { codigo: empleado.categoria.codigo, nombre: empleado.categoria.nombre }
+          : null,
+      },
+      escala: escala
+        ? { id: escala.id, salarioBasico: escala.salarioBasico, vigenciaDesde: escala.vigenciaDesde }
+        : null,
+      convenio: {
+        id: convenioRaw.id,
+        divisor: convenioRaw.divisor,
+        porcentajePresentismo: convenioRaw.porcentajePresentismo,
+        basePresentismo: convenioRaw.basePresentismo,
+        cuotaSindical: convenioRaw.cuotaSindical,
+        cuotaSolidaria: convenioRaw.cuotaSolidaria,
+        tramosAntiguedad: convenioRaw.tramosAntiguedad as unknown as TramoAntiguedad[],
+      },
+      parametros: {
+        id: parametrosRaw.id,
+        jubilacionEmpleado: parametrosRaw.jubilacionEmpleado,
+        inssjpEmpleado: parametrosRaw.inssjpEmpleado,
+        obraSocialEmpleado: parametrosRaw.obraSocialEmpleado,
+        jubilacionPatronal: parametrosRaw.jubilacionPatronal,
+        asignacionesFamiliares: parametrosRaw.asignacionesFamiliares,
+        fondoDesempleo: parametrosRaw.fondoDesempleo,
+        inssjpPatronal: parametrosRaw.inssjpPatronal,
+        obraSocialPatronal: parametrosRaw.obraSocialPatronal,
+        topeMaximoImponible: parametrosRaw.topeMaximoImponible,
+      },
+      novedades: novedadesRaw.map((n) => ({
+        tipo: n.tipo,
+        cantidad: n.cantidad,
+        importe: n.importe,
+        descripcion: n.descripcion,
+      })),
+      fechaCorte,
+    }
+
+    const resultado = this.calculador.calcular(ctx)
+
+    // Upsert liquidacion + items
+    const existing = await this.prisma.liquidacion.findUnique({
+      where: { periodoId_empleadoId: { periodoId, empleadoId } },
+    })
+
+    if (existing) {
+      await this.prisma.liquidacionItem.deleteMany({ where: { liquidacionId: existing.id } })
+      await this.prisma.liquidacion.update({
+        where: { id: existing.id },
+        data: {
+          estado: 'CALCULADO',
+          totalHaberes: resultado.totalHaberes,
+          totalDeducciones: resultado.totalDeducciones,
+          totalContribPatronal: resultado.totalContribPatronal,
+          neto: resultado.neto,
+          snapshotConvenio: resultado.snapshotConvenio,
+          snapshotParametros: resultado.snapshotParametros,
+          snapshotEscala: resultado.snapshotEscala ?? undefined,
+          calculadoEn: new Date(),
+          items: {
+            create: resultado.items.map((item) => ({
+              codigo: item.codigo,
+              descripcion: item.descripcion,
+              tipo: item.tipo,
+              cantidad: item.cantidad,
+              valorUnitario: item.valorUnitario,
+              importe: item.importe,
+              orden: item.orden,
+            })),
+          },
+        },
+      })
+    } else {
+      await this.prisma.liquidacion.create({
+        data: {
+          periodoId,
+          empleadoId,
+          estado: 'CALCULADO',
+          totalHaberes: resultado.totalHaberes,
+          totalDeducciones: resultado.totalDeducciones,
+          totalContribPatronal: resultado.totalContribPatronal,
+          neto: resultado.neto,
+          snapshotConvenio: resultado.snapshotConvenio,
+          snapshotParametros: resultado.snapshotParametros,
+          snapshotEscala: resultado.snapshotEscala ?? undefined,
+          calculadoEn: new Date(),
+          items: {
+            create: resultado.items.map((item) => ({
+              codigo: item.codigo,
+              descripcion: item.descripcion,
+              tipo: item.tipo,
+              cantidad: item.cantidad,
+              valorUnitario: item.valorUnitario,
+              importe: item.importe,
+              orden: item.orden,
+            })),
+          },
+        },
+      })
+    }
+  }
+
+  private inferirTipo(mes: number): TipoPeriodoDto {
+    if (mes === 6) return TipoPeriodoDto.SAC_JUNIO
+    if (mes === 12) return TipoPeriodoDto.SAC_DICIEMBRE
+    return TipoPeriodoDto.MENSUAL
+  }
+}

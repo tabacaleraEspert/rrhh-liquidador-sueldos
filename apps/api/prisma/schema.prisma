@@ -79,6 +79,47 @@ model ConfigLiquidacion {
   @@map("config_liquidacion")
 }
 
+model ConvenioVersion {
+  id                    String          @id @default(cuid())
+  vigenciaDesde         DateTime        @db.Date
+  divisor               Int             @default(200)
+  porcentajePresentismo Decimal         @db.Decimal(5, 2)
+  basePresentismo       BasePresentismo @default(BASICO)
+  cuotaSindical         Decimal         @db.Decimal(5, 2)
+  cuotaSolidaria        Decimal         @db.Decimal(5, 2) @default(0)
+  tramosAntiguedad      Json
+  notas                 String?
+  createdAt             DateTime        @default(now())
+
+  @@map("convenio_versiones")
+}
+
+enum BasePresentismo {
+  BASICO
+  BASICO_MAS_ANTIGUEDAD
+}
+
+model ParametroPrevisional {
+  id                     String   @id @default(cuid())
+  vigenciaDesde          DateTime @db.Date
+
+  jubilacionEmpleado     Decimal  @db.Decimal(5, 2)
+  inssjpEmpleado         Decimal  @db.Decimal(5, 2)
+  obraSocialEmpleado     Decimal  @db.Decimal(5, 2)
+
+  jubilacionPatronal     Decimal  @db.Decimal(5, 2)
+  asignacionesFamiliares Decimal  @db.Decimal(5, 2)
+  fondoDesempleo         Decimal  @db.Decimal(5, 2)
+  inssjpPatronal         Decimal  @db.Decimal(5, 2)
+  obraSocialPatronal     Decimal  @db.Decimal(5, 2)
+
+  topeMaximoImponible    Decimal? @db.Decimal(12, 2)
+  notas                  String?
+  createdAt              DateTime @default(now())
+
+  @@map("parametros_previsionales")
+}
+
 // ─── Empleados ───────────────────────────────────────────────────────────────
 
 model Empleado {
@@ -102,6 +143,17 @@ model Empleado {
   obraSocial  String?
   nroAfiliado String?
 
+  // Datos adicionales de Humand
+  fechaNacimiento DateTime? @db.Date
+  telefono        String?
+  foto            String?
+  jerarquia       String?
+  diasVacaciones  Int?
+
+  // Arrays raw de Humand (fields[] y segmentations[]) — para debug y campos futuros
+  humandFields        Json?
+  humandSegmentations Json?
+
   // Humand sync
   humandId       String?  @unique
   humandSyncedAt DateTime?
@@ -110,6 +162,7 @@ model Empleado {
   updatedAt DateTime @updatedAt
 
   liquidaciones Liquidacion[]
+  novedades     Novedad[]
 
   @@map("empleados")
 }
@@ -117,19 +170,28 @@ model Empleado {
 // ─── Liquidaciones ───────────────────────────────────────────────────────────
 
 model PeriodoLiquidacion {
-  id          String        @id @default(cuid())
-  anio        Int
-  mes         Int
-  fechaDesde  DateTime      @db.Date
-  fechaHasta  DateTime      @db.Date
-  estado      EstadoPeriodo @default(BORRADOR)
-  cerradoEn   DateTime?
+  id           String        @id @default(cuid())
+  anio         Int
+  mes          Int
+  tipo         TipoPeriodo   @default(MENSUAL)
+  fechaDesde   DateTime      @db.Date
+  fechaHasta   DateTime      @db.Date
+  estado       EstadoPeriodo @default(BORRADOR)
+  cerradoEn    DateTime?
   cerradoPorId String?
+  novedadesHumandSyncedAt DateTime?
 
   liquidaciones Liquidacion[]
+  novedades     Novedad[]
 
   @@unique([anio, mes])
   @@map("periodos_liquidacion")
+}
+
+enum TipoPeriodo {
+  MENSUAL
+  SAC_JUNIO
+  SAC_DICIEMBRE
 }
 
 enum EstadoPeriodo {
@@ -140,16 +202,21 @@ enum EstadoPeriodo {
 }
 
 model Liquidacion {
-  id        String             @id @default(cuid())
-  periodoId String
-  periodo   PeriodoLiquidacion @relation(fields: [periodoId], references: [id])
+  id         String             @id @default(cuid())
+  periodoId  String
+  periodo    PeriodoLiquidacion @relation(fields: [periodoId], references: [id])
   empleadoId String
-  empleado  Empleado           @relation(fields: [empleadoId], references: [id])
-  estado    EstadoLiquidacion  @default(BORRADOR)
+  empleado   Empleado           @relation(fields: [empleadoId], references: [id])
+  estado     EstadoLiquidacion  @default(BORRADOR)
 
-  totalHaberes     Decimal @db.Decimal(12, 2) @default(0)
-  totalDeducciones Decimal @db.Decimal(12, 2) @default(0)
-  neto             Decimal @db.Decimal(12, 2) @default(0)
+  totalHaberes        Decimal @db.Decimal(12, 2) @default(0)
+  totalDeducciones    Decimal @db.Decimal(12, 2) @default(0)
+  totalContribPatronal Decimal @db.Decimal(12, 2) @default(0)
+  neto                Decimal @db.Decimal(12, 2) @default(0)
+
+  snapshotConvenio   Json?
+  snapshotParametros Json?
+  snapshotEscala     Json?
 
   calculadoEn DateTime?
   cerradoEn   DateTime?
@@ -197,10 +264,50 @@ model Recibo {
   liquidacionId String      @unique
   liquidacion   Liquidacion @relation(fields: [liquidacionId], references: [id])
 
-  pdfUrl       String?
-  humandDocId  String?
+  pdfUrl      String?
+  humandDocId String?
 
   generadoEn DateTime @default(now())
 
   @@map("recibos")
+}
+
+// ─── Novedades del período ────────────────────────────────────────────────────
+
+model Novedad {
+  id          String             @id @default(cuid())
+  periodoId   String
+  periodo     PeriodoLiquidacion @relation(fields: [periodoId], references: [id])
+  empleadoId  String
+  empleado    Empleado           @relation(fields: [empleadoId], references: [id])
+
+  tipo        TipoNovedad
+  descripcion String?
+  cantidad    Decimal?           @db.Decimal(10, 4)
+  importe     Decimal?           @db.Decimal(12, 2)
+  origen      OrigenNovedad      @default(MANUAL)
+  referencia  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("novedades")
+}
+
+enum TipoNovedad {
+  HORA_EXTRA_50
+  HORA_EXTRA_100
+  ADELANTO
+  EMBARGO
+  SUSPENSION
+  AUSENCIA_INJUSTIFICADA
+  VACACIONES
+  LICENCIA_MEDICA
+  LICENCIA_ESPECIAL
+  OTRO
+}
+
+enum OrigenNovedad {
+  MANUAL
+  HUMAND
 }

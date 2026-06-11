@@ -2,6 +2,8 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
   Users,
+  Layers,
+  CalendarDays,
   FileText,
   BarChart3,
   Settings,
@@ -14,10 +16,12 @@ import { api } from '@/lib/api'
 const navItems = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/empleados', icon: Users, label: 'Empleados' },
-  { to: '/liquidaciones', icon: FileText, label: 'Liquidaciones', disabled: true },
+  { to: '/categorias', icon: Layers, label: 'Categorías' },
+  { to: '/feriados', icon: CalendarDays, label: 'Feriados' },
+  { to: '/periodos', icon: FileText, label: 'Liquidaciones' },
   { to: '/recibos', icon: FileText, label: 'Recibos', disabled: true },
-  { to: '/reportes', icon: BarChart3, label: 'Reportes', disabled: true },
-  { to: '/config', icon: Settings, label: 'Configuración', disabled: true },
+  { to: '/reportes', icon: BarChart3, label: 'Reportes' },
+  { to: '/configuracion', icon: Settings, label: 'Configuración' },
 ]
 
 export function DashboardLayout() {
@@ -33,7 +37,7 @@ export function DashboardLayout() {
   return (
     <div className="flex h-screen bg-base-100 overflow-hidden">
       {/* Sidebar */}
-      <aside className="w-64 flex-shrink-0 flex flex-col bg-base-200 border-r border-base-300">
+      <aside className="w-64 shrink-0 flex flex-col bg-base-200 border-r border-base-300">
         {/* Logo */}
         <div className="flex items-center gap-3 px-5 py-5 border-b border-base-300">
           <div className="p-2 bg-primary/10 rounded-lg">

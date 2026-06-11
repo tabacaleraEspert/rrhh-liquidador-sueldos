@@ -68,15 +68,27 @@ export class HumandService {
     return data.data
   }
 
-  async getTimeTrackingEntries(params?: {
-    from?: string
-    to?: string
-    userId?: number
+  async getTimeTrackingEntries(params: {
+    employeeId: string   // DNI del empleado
+    startDate: string
+    endDate: string
   }): Promise<HumandTimeTrackingEntry[]> {
-    const { data } = await this.client.get<{ data: HumandTimeTrackingEntry[] }>(
-      '/time-tracking/entries',
-      { params: { ...params, limit: 500 } },
-    )
-    return data.data
+    const all: HumandTimeTrackingEntry[] = []
+    let page = 1
+    let totalPages = 1
+
+    do {
+      const { data } = await this.client.get<{
+        count: number
+        items: HumandTimeTrackingEntry[]
+        totalPages: number
+      }>('/time-tracking/entries', { params: { ...params, page, limit: 50 } })
+
+      all.push(...(data.items ?? []))
+      totalPages = data.totalPages ?? 1
+      page++
+    } while (page <= totalPages)
+
+    return all
   }
 }

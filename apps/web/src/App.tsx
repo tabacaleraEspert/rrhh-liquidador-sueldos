@@ -7,6 +7,13 @@ import { LoginPage } from '@/pages/LoginPage'
 
 const DashboardPage = lazy(() => import('@/pages/DashboardPage'))
 const EmpleadosPage = lazy(() => import('@/pages/empleados/EmpleadosPage'))
+const EmpleadoDetallePage = lazy(() => import('@/pages/empleados/EmpleadoDetallePage'))
+const CategoriasPage = lazy(() => import('@/pages/categorias/CategoriasPage'))
+const FeriadosPage = lazy(() => import('@/pages/feriados/FeriadosPage'))
+const ConfiguracionPage = lazy(() => import('@/pages/configuracion/ConfiguracionPage'))
+const PeriodosPage = lazy(() => import('@/pages/periodos/PeriodosPage'))
+const PeriodoDetallePage = lazy(() => import('@/pages/periodos/PeriodoDetallePage'))
+const ReportesPage = lazy(() => import('@/pages/reportes/ReportesPage'))
 
 function PageLoader() {
   return (
@@ -30,6 +37,13 @@ export default function App() {
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/empleados" element={<EmpleadosPage />} />
+              <Route path="/empleados/:id" element={<EmpleadoDetallePage />} />
+              <Route path="/categorias" element={<CategoriasPage />} />
+              <Route path="/feriados" element={<FeriadosPage />} />
+              <Route path="/configuracion" element={<ConfiguracionPage />} />
+              <Route path="/periodos" element={<PeriodosPage />} />
+              <Route path="/periodos/:id" element={<PeriodoDetallePage />} />
+              <Route path="/reportes" element={<ReportesPage />} />
             </Route>
           </Route>
 
